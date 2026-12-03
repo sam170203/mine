@@ -166,3 +166,8 @@ alter publication supabase_realtime add table public.someday, public.space_setti
 alter table public.space_settings
   add column her_birthday text check (her_birthday ~ '^\d{2}-\d{2}$'),
   add column him_birthday text check (him_birthday ~ '^\d{2}-\d{2}$');
+
+-- ========== 4. moods_likes_letters_reasons_comfort_photos ==========
+-- moods (daily flower), likes + like_marks (his private "got it"), letters + letter_bodies (sealed until opened via open_letter()),
+-- reasons (one revealed per day via reveal_reason()), comfort kit, photos + private 'photos' storage bucket.
+-- See the Supabase migration of the same name for the full SQL.
