@@ -415,3 +415,63 @@ button, [data-act], .chip, .sig, .env, .react, .opt, .quick, .got-btn, .mood-pic
 .got-btn { min-height: 36px; }
 .textlink { padding: 8px 0; display: inline-block; }
 @media (prefers-reduced-motion: reduce) { .pressing { scale: 1; } }
+
+/* ---------- love & cuteness ---------- */
+.love-layer { position: fixed; inset: 0; pointer-events: none; z-index: 45; overflow: hidden; }
+.love-layer span { position: absolute; will-change: transform, opacity; filter: drop-shadow(0 2px 6px rgba(255, 92, 149, .35)); }
+.love-ripple { position: absolute; width: 90px; height: 90px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 143, 183, .35), rgba(255, 143, 183, 0) 70%); will-change: transform, opacity; }
+.petals { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.petals span { position: absolute; top: -30px; color: rgba(255, 143, 183, .16); animation: drift linear infinite; }
+@keyframes drift {
+  0% { transform: translate3d(0, -5vh, 0) rotate(0deg); }
+  50% { transform: translate3d(5vw, 50vh, 0) rotate(160deg); }
+  100% { transform: translate3d(-3vw, 108vh, 0) rotate(320deg); }
+}
+.shell { position: relative; z-index: 1; }
+
+/* splash: a soft beating heart */
+.splash { flex-direction: column; gap: 10px; }
+.splash::before { content: '♥'; font-style: normal; font-size: 54px; color: var(--pink); animation: heartbeat 1.1s ease-in-out infinite; }
+@keyframes heartbeat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.18); } 30% { transform: scale(1); } 45% { transform: scale(1.12); } }
+
+/* your name: double-tap to make it beat */
+.hd h1 em { display: inline-block; touch-action: manipulation; cursor: pointer; -webkit-user-select: none; user-select: none; }
+.hd h1 em.beat { animation: heartbeat .9s ease-in-out; }
+/* days together: gentle heartbeat, press and hold for a surprise */
+.together { touch-action: manipulation; -webkit-user-select: none; user-select: none; cursor: pointer; }
+.together b { animation: heartbeat 4s ease-in-out infinite; transform-origin: 80% 60%; }
+.together span::after { content: ' ♥'; color: var(--pink); }
+
+/* love note flips to the next one */
+.note.flip-in { animation: flip-in .6s cubic-bezier(.2, .8, .2, 1); }
+@keyframes flip-in { from { transform: perspective(700px) rotateY(-90deg) rotate(-1.4deg); opacity: .4; } to { transform: perspective(700px) rotateY(0) rotate(-1.4deg); opacity: 1; } }
+
+/* jar slip drops in, letters unfold, polaroids develop */
+.reason { animation: slip-in .8s cubic-bezier(.34, 1.56, .64, 1) both; }
+@keyframes slip-in { from { transform: translateY(-24px) rotate(-6deg); opacity: 0; } to { transform: rotate(1deg); opacity: 1; } }
+.letter-paper { transform-origin: top center; animation: unfold .7s cubic-bezier(.2, .8, .2, 1) .1s both; }
+@keyframes unfold { from { transform: perspective(800px) rotateX(-70deg) scaleY(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+.pol img.developing { filter: brightness(1.8) sepia(.6) blur(4px); opacity: .6; transition: filter 1.6s ease, opacity 1.6s ease; }
+.pol img.developing.developed { filter: none; opacity: 1; }
+.env:not(.opened) { animation: env-wiggle 5s ease-in-out infinite; }
+.env:not(.opened):nth-child(2n) { animation-delay: -2.5s; }
+@keyframes env-wiggle { 0%, 88%, 100% { rotate: 0deg; } 92% { rotate: -2deg; } 96% { rotate: 2deg; } }
+
+/* empty states breathe a little */
+.empty .e { animation: bob 3s ease-in-out infinite; }
+
+/* active nav icon gets a tiny heartbeat */
+.nav button.on .e { animation: heartbeat 1.2s ease-in-out 1; }
+
+/* toast pops like a little bubble */
+.toast.show { animation: toast-pop .45s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes toast-pop { from { scale: .8; } to { scale: 1; } }
+
+/* SOS alert and gold callouts glow softly */
+.alert { position: relative; overflow: hidden; }
+.alert::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.18) 50%, transparent 70%); transform: translateX(-100%); animation: shine 3.2s ease-in-out infinite; }
+@keyframes shine { 60%, 100% { transform: translateX(100%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .petals, .love-layer { display: none; }
+}
