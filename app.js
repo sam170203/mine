@@ -1089,14 +1089,32 @@ async function act(a, v, el) {
       toast(p === 'granted' ? 'Alerts are on 🔔' : 'Alerts stay off');
       return render();
     }
-    case 'signout': await sb.auth.signOut(); return;
+    case 'signout': await fetch('/api/keep', { method: 'DELETE' }).catch(() => {}); await sb.auth.signOut(); return;
   }
 }
 
 // ---------- boot ----------
-let subscribed = false;
+let subscribed = false, triedRestore = false, keptToken = null;
+// Backup of the sign-in in a server cookie, for when Safari clears the page's own storage.
+function keepSession(session) {
+  const t = session?.refresh_token;
+  if (!t || t === keptToken) return;
+  keptToken = t;
+  fetch('/api/keep', { method: 'POST', body: t, credentials: 'same-origin' }).catch(() => {});
+}
+async function restoreSession() {
+  try {
+    const r = await fetch('/api/keep', { credentials: 'same-origin', cache: 'no-store' });
+    const { t } = r.ok ? await r.json() : {};
+    if (!t) return false;
+    const { data, error } = await sb.auth.refreshSession({ refresh_token: t });
+    return !error && !!data?.session;
+  } catch { return false; }
+}
 sb.auth.onAuthStateChange((_event, session) => {
   setTimeout(async () => {
+    if (session) keepSession(session);
+    else if (!triedRestore && _event !== 'SIGNED_OUT') { triedRestore = true; if (await restoreSession()) return; }
     const changed = session?.user?.id !== S.session?.user?.id;
     S.session = session;
     if (session) {
