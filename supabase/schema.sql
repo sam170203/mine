@@ -171,3 +171,6 @@ alter table public.space_settings
 -- moods (daily flower), likes + like_marks (his private "got it"), letters + letter_bodies (sealed until opened via open_letter()),
 -- reasons (one revealed per day via reveal_reason()), comfort kit, photos + private 'photos' storage bucket.
 -- See the Supabase migration of the same name for the full SQL.
+
+-- ========== 5. period_length ==========
+alter table public.space_settings add column period_len int not null default 5 check (period_len between 2 and 10);

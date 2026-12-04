@@ -259,11 +259,16 @@ function cycleInfo() {
     if (g >= 21 && g <= 45) gaps.push(g);
   }
   const len = gaps.length ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) : 28;
-  const periodLen = 5, ov = len - 14;
+  const periodLen = Math.min(S.settings.period_len || 5, len - 10), ov = len - 14;
   const phaseOf = (day) => (day <= periodLen ? 'menstrual' : day < ov - 1 ? 'follicular' : day <= ov + 1 ? 'ovulation' : 'luteal');
   const day = dayNum(today()) - dayNum(starts[0]) + 1;
   const nextIn = len - day + 1;
-  return { day, len, phase: phaseOf(Math.min(day, len)), phaseOf, nextIn, late: day > len, pms: day <= len && nextIn <= 5 && day > ov + 1 };
+  const ranges = [];
+  for (let d = 1; d <= len; d++) { const ph = phaseOf(d), last = ranges[ranges.length - 1]; if (last && last.phase === ph) last.to = d; else ranges.push({ phase: ph, from: d, to: d }); }
+  let next = null;
+  if (day < len) { const r = ranges.find((x) => x.from > day); if (r) next = { phase: r.phase, inDays: r.from - day }; }
+  if (!next) next = { phase: 'menstrual', inDays: Math.max(nextIn, 0) };
+  return { day, len, phase: phaseOf(Math.min(day, len)), phaseOf, nextIn, ranges, next, estimated: gaps.length === 0, late: day > len, pms: day <= len && nextIn <= 5 && day > ov + 1 };
 }
 function ringSVG(c) {
   const R = 118, cx = 140, cy = 140, n = c.len, gap = 0.022;
@@ -278,6 +283,7 @@ function ringSVG(c) {
   const d = Math.min(c.day, n) - 0.5;
   const am = (d / n) * Math.PI * 2;
   out += `<circle cx="${(cx + R * Math.cos(am)).toFixed(2)}" cy="${(cy + R * Math.sin(am)).toFixed(2)}" r="15" fill="#fff" stroke="${PHASES[c.phase].color}" stroke-width="5"/>`;
+  out += `<text x="${cx + R - 28}" y="${cy + 4}" font-size="11" font-weight="700" fill="#b58ba0" transform="rotate(90 ${cx + R - 28} ${cy + 4})" text-anchor="middle">day 1 ▸</text>`;
   return `<svg viewBox="0 0 280 280" aria-hidden="true">${out}</svg>`;
 }
 
@@ -448,14 +454,17 @@ function cycleBlock() {
       ${isHer() ? `<div class="ring-cta"><button class="btn" data-act="openlog">Add my last period</button></div>` : ''}</div>`;
   }
   const P = PHASES[c.phase];
-  let next = c.late ? `Period expected ${c.day - c.len} day${c.day - c.len === 1 ? '' : 's'} ago` : c.phase === 'menstrual' ? `Day ${c.day} of your period` : `Period in about ${c.nextIn} day${c.nextIn === 1 ? '' : 's'}`;
-  if (!isHer() && c.phase === 'menstrual') next = `Day ${c.day} of her period`;
+  const plural = (n) => `${n} day${n === 1 ? '' : 's'}`;
+  const nextName = c.next.phase === 'menstrual' ? 'Period' : PHASES[c.next.phase].name;
+  let next = c.late ? `Period expected ${plural(c.day - c.len)} ago` : `Next: ${nextName} in ${plural(c.next.inDays)}`;
+  if (c.next.inDays === 1 && !c.late) next = `Next: ${nextName} tomorrow`;
   let html = `<div class="panel" style="padding-top:24px">
     <div class="ring-wrap">${ringSVG(c)}
       <div class="ring-center"><div class="day">Day ${c.day} of ${c.len}</div><div class="phase p-${c.phase}">${P.name}</div><div class="next">${next}</div></div>
     </div>
     ${isHer() ? `<p class="ring-msg">${P.her}</p>` : c.pms ? `<p class="ring-msg">Her period is close. Be extra gentle this week.</p>` : ''}
-    <div class="ring-legend">${Object.values(PHASES).map((p) => `<span><i style="background:${p.color}"></i>${p.name}</span>`).join('')}</div>
+    <div class="phase-list">${c.ranges.map((r) => { const P2 = PHASES[r.phase]; const now = r.phase === c.phase && !c.late; return `<div class="ph ${now ? 'now' : ''}"><i style="background:${P2.color}"></i><span class="nm">${r.phase === 'menstrual' ? 'D-day <small>(period)</small>' : P2.name}</span><span class="dr">${r.from === r.to ? `day ${r.from}` : `days ${r.from}–${r.to}`}</span>${now ? '<b>now</b>' : ''}</div>`; }).join('')}</div>
+    <p class="cycle-note">${c.estimated ? `Using a typical 28-day cycle for now. ${isHer() ? 'Add one more period date' : 'Once she adds one more period date'} and it learns ${isHer() ? 'your' : 'her'} real rhythm.` : `Based on ${isHer() ? 'your' : 'her'} last ${Math.min(S.cycles.length, 7)} period dates.`} These are estimates, not medical advice.</p>
     ${isHer() && (c.phase !== 'menstrual' || c.late) ? `<div class="ring-cta"><button class="btn soft" data-act="periodtoday">🩸 My period started today</button></div>` : ''}
   </div>`;
   const kit = S.comfort.filter((x) => x.author === herId());
@@ -704,10 +713,12 @@ function usMore() {
     <div class="field"><label for="bd-him">${hisName} birthday</label><input type="date" id="bd-him" value="${bv('him')}" /></div>
     <button class="btn soft block" data-act="savebdays">Save birthdays</button><p class="small muted" style="margin-top:10px">Only the day and month are used.</p></div>`;
   const c = cycleInfo();
-  html += `<div class="sec"><h2>Cycle dates</h2>${c ? `<span class="aside">Avg ${c.len} days</span>` : ''}</div><div class="panel">`;
+  html += `<div class="sec"><h2>Cycle</h2>${c ? `<span class="aside">${c.estimated ? 'about 28 days (estimate)' : `avg ${c.len} days`}</span>` : ''}</div><div class="panel">`;
+  if (isHer()) html += `<div class="field"><label for="plen">Your period usually lasts</label><div class="add-row"><select id="plen">${[2,3,4,5,6,7,8,9,10].map((n) => `<option value="${n}" ${(S.settings.period_len || 5) === n ? 'selected' : ''}>${n} days</option>`).join('')}</select><button class="btn" data-act="saveplen">Save</button></div></div>
+    <label style="display:block;font-weight:600;font-size:14px;margin:6px 0 4px;color:var(--muted)">Period start dates</label>`;
   html += S.cycles.slice(0, 8).map((x) => `<div class="row-item"><span>🩸 ${fmtDate(x.start_date, { day: 'numeric', month: 'long', year: 'numeric' })}</span>${isHer() ? `<button class="x" data-act="delcycle" data-id="${x.id}" aria-label="Remove date">×</button>` : ''}</div>`).join('') || '<p class="small muted">No dates added yet.</p>';
   if (isHer()) html += `<button class="btn soft block" style="margin-top:12px" data-act="openlog">Add a period start date</button>`;
-  html += `<p class="small muted" style="margin-top:12px">Phases are estimates based on these dates, not medical advice.</p></div>`;
+  html += `<p class="small muted" style="margin-top:12px">Add each new period’s first day. Two or more dates let it learn the real cycle length.</p></div>`;
   html += `<div class="sec"><h2>On your phone</h2></div><div class="panel"><p class="small">Open this site on your phone, tap <b>Share</b> (iPhone) or the <b>⋮ menu</b> (Android), then <b>Add to Home Screen</b>. It’ll open like an app.</p></div>`;
   html += `<div style="margin-top:22px"><button class="btn line block" data-act="signout">Sign out</button></div>`;
   return html;
@@ -843,7 +854,7 @@ async function spin() {
   render(); hearts(['🎉', '💗', '✨', '🎟️']);
 }
 
-const WRITES = new Set(['post', 'delentry', 'quick', 'openreply', 'sendreply', 'sos', 'sendsos', 'sosseen', 'openlog', 'savelog', 'periodtoday', 'delcycle', 'answer', 'addnote', 'delnote', 'sdadd', 'didit', 'undo', 'sddel', 'savesince', 'savebdays', 'notif', 'signout', 'setmood', 'addlike', 'dellike', 'marklike', 'addletter', 'delletter', 'openletter', 'addreason', 'delreason', 'addcomfort', 'delcomfort', 'openphoto', 'uploadphoto', 'delphoto']);
+const WRITES = new Set(['post', 'delentry', 'quick', 'openreply', 'sendreply', 'sos', 'sendsos', 'sosseen', 'openlog', 'savelog', 'periodtoday', 'delcycle', 'answer', 'addnote', 'delnote', 'sdadd', 'didit', 'undo', 'sddel', 'savesince', 'savebdays', 'saveplen', 'notif', 'signout', 'setmood', 'addlike', 'dellike', 'marklike', 'addletter', 'delletter', 'openletter', 'addreason', 'delreason', 'addcomfort', 'delcomfort', 'openphoto', 'uploadphoto', 'delphoto']);
 async function act(a, v, el) {
   if (S.preview && WRITES.has(a)) return toast('This is a preview. Exit to make changes.');
   switch (a) {
@@ -947,6 +958,11 @@ async function act(a, v, el) {
     case 'savebdays': {
       const md = (id) => { const v = document.getElementById(id).value; return v ? v.slice(5) : null; };
       await run(sb.from('space_settings').update({ her_birthday: md('bd-her'), him_birthday: md('bd-him'), updated_at: new Date().toISOString() }).eq('id', 1), 'Birthdays saved 🎂');
+      return;
+    }
+    case 'saveplen': {
+      const n = Number(document.getElementById('plen').value);
+      await run(sb.from('space_settings').update({ period_len: n, updated_at: new Date().toISOString() }).eq('id', 1), 'Saved 🌸');
       return;
     }
     case 'ustab': S.usTab = v; return render();
