@@ -31,7 +31,7 @@ const PHASES = {
   },
   ovulation: {
     name: 'Ovulation', color: '#f2b84b',
-    her: 'You’re glowing. Confidence and energy are at their peak.',
+    her: 'You’re glowing. Energy and confidence peak, and these are your most fertile days.',
     him: ['Compliment her, it’ll land extra well now', 'Go out, dress up, make plans', 'Be present and a little flirty'],
   },
   luteal: {
@@ -260,7 +260,7 @@ function cycleInfo() {
   }
   const len = gaps.length ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) : 28;
   const periodLen = Math.min(S.settings.period_len || 5, len - 10), ov = len - 14;
-  const phaseOf = (day) => (day <= periodLen ? 'menstrual' : day < ov - 1 ? 'follicular' : day <= ov + 1 ? 'ovulation' : 'luteal');
+  const phaseOf = (day) => (day <= periodLen ? 'menstrual' : day < ov - 3 ? 'follicular' : day <= ov + 1 ? 'ovulation' : 'luteal');
   const day = dayNum(today()) - dayNum(starts[0]) + 1;
   const nextIn = len - day + 1;
   const ranges = [];
@@ -268,23 +268,37 @@ function cycleInfo() {
   let next = null;
   if (day < len) { const r = ranges.find((x) => x.from > day); if (r) next = { phase: r.phase, inDays: r.from - day }; }
   if (!next) next = { phase: 'menstrual', inDays: Math.max(nextIn, 0) };
-  return { day, len, phase: phaseOf(Math.min(day, len)), phaseOf, nextIn, ranges, next, estimated: gaps.length === 0, late: day > len, pms: day <= len && nextIn <= 5 && day > ov + 1 };
+  return { day, len, ov, phase: phaseOf(Math.min(day, len)), phaseOf, nextIn, ranges, next, estimated: gaps.length === 0, late: day > len, pms: day <= len && nextIn <= 5 && day > ov + 1 };
 }
+const RING_NAMES = { menstrual: 'Period', follicular: 'Follicular', ovulation: 'Ovulation', luteal: 'Luteal' };
 function ringSVG(c) {
-  const R = 118, cx = 140, cy = 140, n = c.len, gap = 0.022;
-  let out = '';
-  for (let i = 0; i < n; i++) {
-    const a0 = (i / n) * Math.PI * 2 + gap, a1 = ((i + 1) / n) * Math.PI * 2 - gap;
-    const x0 = cx + R * Math.cos(a0), y0 = cy + R * Math.sin(a0), x1 = cx + R * Math.cos(a1), y1 = cy + R * Math.sin(a1);
-    const ph = c.phaseOf(i + 1);
-    const past = i + 1 <= Math.min(c.day, n);
-    out += `<path d="M${x0.toFixed(2)} ${y0.toFixed(2)} A${R} ${R} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)}" stroke="${PHASES[ph].color}" stroke-width="18" stroke-linecap="butt" fill="none" opacity="${past ? 1 : 0.28}"/>`;
-  }
-  const d = Math.min(c.day, n) - 0.5;
-  const am = (d / n) * Math.PI * 2;
-  out += `<circle cx="${(cx + R * Math.cos(am)).toFixed(2)}" cy="${(cy + R * Math.sin(am)).toFixed(2)}" r="15" fill="#fff" stroke="${PHASES[c.phase].color}" stroke-width="5"/>`;
-  out += `<text x="${cx + R - 28}" y="${cy + 4}" font-size="11" font-weight="700" fill="#b58ba0" transform="rotate(90 ${cx + R - 28} ${cy + 4})" text-anchor="middle">day 1 ▸</text>`;
-  return `<svg viewBox="0 0 280 280" aria-hidden="true">${out}</svg>`;
+  const C = 140, R = 100, W = 16, n = c.len, gap = 0.05;
+  const today = Math.min(c.day, n);
+  const ang = (d) => (d / n) * Math.PI * 2 - Math.PI / 2; // day 0 at the top, clockwise
+  const pt = (a, r) => `${(C + r * Math.cos(a)).toFixed(2)} ${(C + r * Math.sin(a)).toFixed(2)}`;
+  const arc = (a0, a1, r, rev = false) => `M${pt(rev ? a1 : a0, r)} A${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} ${rev ? 0 : 1} ${pt(rev ? a0 : a1, r)}`;
+  let base = '', fill = '', labels = '';
+  c.ranges.forEach((rg, i) => {
+    const col = PHASES[rg.phase].color;
+    const a0 = ang(rg.from - 1) + gap / 2, a1 = ang(rg.to) - gap / 2;
+    base += `<path d="${arc(a0, a1, R)}" stroke="${col}" stroke-opacity=".32" stroke-width="${W}" stroke-linecap="round" fill="none"/>`;
+    if (today >= rg.from) {
+      const e = today >= rg.to ? a1 : ang(today - 0.5);
+      if (e > a0) fill += `<path d="${arc(a0, e, R)}" stroke="${col}" stroke-width="${W}" stroke-linecap="round" fill="none"/>`;
+    }
+    if (a1 - a0 > 0.38) {
+      const mid = (a0 + a1) / 2, bottom = Math.sin(mid) > 0.15;
+      const lr = bottom ? R + W / 2 + 15 : R + W / 2 + 6;
+      labels += `<path id="rl${i}" d="${arc(a0, a1, lr, bottom)}" fill="none"/><text font-size="11" font-weight="700" fill="${col}" letter-spacing=".4"><textPath href="#rl${i}" startOffset="50%" text-anchor="middle">${RING_NAMES[rg.phase]}</textPath></text>`;
+    }
+  });
+  // ovulation day dot, day-1 tick, today marker
+  const ovA = ang(c.ov - 0.5);
+  const ovDot = c.ov > 0 && c.ov <= n ? `<circle cx="${pt(ovA, R).split(' ')[0]}" cy="${pt(ovA, R).split(' ')[1]}" r="3.2" fill="#fff" opacity=".95"><title>Ovulation day</title></circle>` : '';
+  const tA = ang(today - 0.5), [tx, ty] = pt(tA, R).split(' ');
+  const startTick = `<text x="${C}" y="${C - R + W / 2 + 15}" font-size="10" font-weight="700" fill="#b58ba0" text-anchor="middle">day 1</text>`;
+  const marker = `<circle class="ring-today" cx="${tx}" cy="${ty}" r="12" fill="#fff" stroke="${PHASES[c.phase].color}" stroke-width="4"/><circle cx="${tx}" cy="${ty}" r="3.5" fill="${PHASES[c.phase].color}"/>`;
+  return `<svg viewBox="0 0 280 280" role="img" aria-label="Cycle ring, day ${c.day} of ${c.len}, ${RING_NAMES[c.phase]} phase">${base}${fill}${labels}${ovDot}${startTick}${marker}</svg>`;
 }
 
 // ---------- data ----------
@@ -463,7 +477,7 @@ function cycleBlock() {
       <div class="ring-center"><div class="day">Day ${c.day} of ${c.len}</div><div class="phase p-${c.phase}">${P.name}</div><div class="next">${next}</div></div>
     </div>
     ${isHer() ? `<p class="ring-msg">${P.her}</p>` : c.pms ? `<p class="ring-msg">Her period is close. Be extra gentle this week.</p>` : ''}
-    <div class="phase-list">${c.ranges.map((r) => { const P2 = PHASES[r.phase]; const now = r.phase === c.phase && !c.late; return `<div class="ph ${now ? 'now' : ''}"><i style="background:${P2.color}"></i><span class="nm">${r.phase === 'menstrual' ? 'D-day <small>(period)</small>' : P2.name}</span><span class="dr">${r.from === r.to ? `day ${r.from}` : `days ${r.from}–${r.to}`}</span>${now ? '<b>now</b>' : ''}</div>`; }).join('')}</div>
+    <div class="phase-list">${c.ranges.map((r) => { const P2 = PHASES[r.phase]; const now = r.phase === c.phase && !c.late; return `<div class="ph ${now ? 'now' : ''}"><i style="background:${P2.color}"></i><span class="nm">${r.phase === 'menstrual' ? 'D-day <small>(period)</small>' : P2.name}</span><span class="dr">${r.from === r.to ? `day ${r.from}` : `days ${r.from}–${r.to}`}</span>${now ? '<b>now</b>' : ''}${r.phase === 'ovulation' ? `<span class="ov-note">⚪ the white dot on the ring is ovulation day (day ${c.ov})</span>` : ''}</div>`; }).join('')}</div>
     <p class="cycle-note">${c.estimated ? `Using a typical 28-day cycle for now. ${isHer() ? 'Add one more period date' : 'Once she adds one more period date'} and it learns ${isHer() ? 'your' : 'her'} real rhythm.` : `Based on ${isHer() ? 'your' : 'her'} last ${Math.min(S.cycles.length, 7)} period dates.`} These are estimates, not medical advice.</p>
     ${isHer() && (c.phase !== 'menstrual' || c.late) ? `<div class="ring-cta"><button class="btn soft" data-act="periodtoday">🩸 My period started today</button></div>` : ''}
   </div>`;
