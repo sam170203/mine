@@ -1,6 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
-import { praiseFor, greetingPraise, praisePop } from './praise.js';
+import { praiseFor, dailyPraise, praisePop } from './praise.js';
 
 const sb = createClient('https://olddthgdwylognkpptys.supabase.co', 'sb_publishable_Ooq78KXINnNwDplbAwKNhA__5nw8Q3i');
 
@@ -422,9 +422,10 @@ function viewHome() {
   </div></header>`;
 
   html += bdayBlock();
-  if (myRole() === 'her') {
-    if (!S.praiseLine) S.praiseLine = greetingPraise(partnerName());
-    html += `<div class="praise-card" data-act="morepraise" role="button" tabindex="0"><span class="pc-k">a little reminder</span><p>${esc(S.praiseLine)}</p><span class="pc-tap">tap for another 💗</span></div>`;
+  {
+    const her = myRole() === 'her', hisName = her ? partnerName() : myName();
+    if (!S.praiseLine) S.praiseLine = dailyPraise(hisName, today());
+    html += `<div class="praise-card" data-act="morepraise" role="button" tabindex="0"><span class="pc-k">${her ? 'a little reminder' : `what ${esc(herName())} is hearing today`}</span><p>${esc(S.praiseLine)}</p><span class="pc-tap">${her ? 'tap for another 💗' : 'tap to see another she might get 💗'}</span></div>`;
   }
 
   S.sos.filter((s) => !s.seen && s.author !== myId()).forEach((s) => {
@@ -998,7 +999,7 @@ async function act(a, v, el) {
       await run(sb.from('space_settings').update({ period_len: n, updated_at: new Date().toISOString() }).eq('id', 1), 'Saved 🌸');
       return;
     }
-    case 'morepraise': S.praiseLine = praiseFor({ him: partnerName(), phase: cycleInfo()?.phase }); return render();
+    case 'morepraise': S.praiseLine = praiseFor({ him: myRole() === 'her' ? partnerName() : myName(), phase: cycleInfo()?.phase }); return render();
     case 'ustab': S.usTab = v; return render();
     case 'goletters': S.tab = 'us'; S.usTab = 'letters'; render(); return window.scrollTo({ top: 0 });
     case 'golikes': S.tab = 'us'; S.usTab = 'likes'; render(); return window.scrollTo({ top: 0 });

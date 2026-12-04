@@ -53,6 +53,11 @@ export function praiseFor({ him = 'he', act, mood, phase } = {}) {
   if (phase && P.phase[phase] && Math.random() < 0.35) return pick(P.phase[phase], him);
   return pick(P.general, him);
 }
+// Same line for both of you on a given day (so he sees what she sees)
+export function dailyPraise(him, day = new Date().toISOString().slice(0, 10)) {
+  let h = 0; for (const c of day) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return fill(P.general[h % P.general.length], him);
+}
 export function greetingPraise(him) {
   const h = new Date().getHours();
   if (h >= 5 && h < 11 && Math.random() < 0.6) return pick(P.morning, him);
