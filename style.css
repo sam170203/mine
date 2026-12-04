@@ -493,3 +493,14 @@ button, [data-act], .chip, .sig, .env, .react, .opt, .quick, .got-btn, .mood-pic
 .ring-center { padding: 0 54px; }
 .ring-center .phase { font-size: 40px; }
 .ph .ov-note { grid-column: 2 / -1; font-size: 11px; color: var(--muted); margin-top: -2px; }
+
+/* compliments for her */
+.praise-card { position: relative; margin: 0 0 18px; padding: 18px 20px 14px; border-radius: 24px; background: linear-gradient(135deg, rgba(255, 92, 149, .22), rgba(244, 199, 126, .14)); border: 1px solid rgba(255, 143, 183, .28); overflow: hidden; }
+.praise-card::after { content: '✨'; position: absolute; right: 14px; top: 12px; font-size: 18px; animation: twinkle 2.4s ease-in-out infinite; }
+@keyframes twinkle { 50% { opacity: .35; transform: scale(.8) rotate(20deg); } }
+.praise-card .pc-k { font-size: 12px; color: var(--pink-2); font-weight: 700; }
+.praise-card p { font-family: var(--serif); font-style: italic; font-size: 23px; line-height: 1.3; color: var(--head); margin: 6px 0 8px; padding-right: 20px; }
+.praise-card .pc-tap { font-size: 12px; color: var(--muted); }
+.praise-pop { position: fixed; left: 50%; top: calc(14px + env(safe-area-inset-top)); z-index: 50; display: flex; gap: 10px; align-items: center; max-width: min(420px, calc(100% - 28px)); padding: 13px 18px; border-radius: 20px; background: rgba(42, 20, 34, .94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255, 143, 183, .35); color: var(--head); font-family: var(--serif); font-style: italic; font-size: 19px; line-height: 1.3; box-shadow: 0 18px 40px -14px rgba(255, 92, 149, .55); transform: translate(-50%, -140%); opacity: 0; transition: transform .55s cubic-bezier(.34, 1.56, .64, 1), opacity .35s ease; pointer-events: none; }
+.praise-pop.show { transform: translate(-50%, 0); opacity: 1; }
+.praise-pop .pp-heart { font-style: normal; font-size: 22px; animation: heartbeat 1.1s ease-in-out infinite; }

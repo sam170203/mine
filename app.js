@@ -1,5 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
+import { praiseFor, greetingPraise, praisePop } from './praise.js';
+
 const sb = createClient('https://olddthgdwylognkpptys.supabase.co', 'sb_publishable_Ooq78KXINnNwDplbAwKNhA__5nw8Q3i');
 
 // ---------- content ----------
@@ -97,7 +99,7 @@ const S = {
   noteIdx: null, seenThoughts: Number(localStorage.getItem('seenThoughts') || 0),
   sdCat: 'all', sdAddCat: 'date', picked: null, spinning: false, showDone: false, preview: false,
   moods: [], likes: [], marks: [], letters: [], bodies: {}, reasons: [], comfort: [], photos: [], photoUrls: {},
-  usTab: 'letters', likeKind: 'gift', comfortKind: 'craving', letterTitle: '', uploading: false,
+  usTab: 'letters', praiseLine: null, likeKind: 'gift', comfortKind: 'craving', letterTitle: '', uploading: false,
 };
 
 // ---------- utils ----------
@@ -415,11 +417,15 @@ function viewHome() {
   const dt = daysTogether();
   let html = `<header class="hd"><div class="hd-row">
     <div><h1>${greeting()},<br><em>${esc(myName())}</em></h1>
-      <p class="sub">${S.partner ? (isHer() ? `${esc(partnerName())} is thinking of you.` : `Here’s how ${esc(herName())} is doing.`) : 'Waiting for your person to join.'}</p></div>
+      <p class="sub">${S.partner ? (isHer() ? `${esc(partnerName())} is thinking of you 💗` : `Here’s how ${esc(herName())} is doing.`) : 'Waiting for your person to join.'}</p></div>
     ${dt != null && dt >= 0 ? `<div class="together"><b>${dt.toLocaleString()}</b><span>days together</span></div>` : ''}
   </div></header>`;
 
   html += bdayBlock();
+  if (myRole() === 'her') {
+    if (!S.praiseLine) S.praiseLine = greetingPraise(partnerName());
+    html += `<div class="praise-card" data-act="morepraise" role="button" tabindex="0"><span class="pc-k">a little reminder</span><p>${esc(S.praiseLine)}</p><span class="pc-tap">tap for another 💗</span></div>`;
+  }
 
   S.sos.filter((s) => !s.seen && s.author !== myId()).forEach((s) => {
     const k = SOS.find((x) => x[0] === s.kind) || ['', '💗', s.kind];
@@ -505,7 +511,7 @@ function viewThoughts() {
   let html = `<header class="hd"><h1>${isHer() ? 'Say it <em>out loud</em>' : `On her <em>mind</em>`}</h1>
     <p class="sub">${isHer() ? 'Vent, ramble, overthink. Everything is welcome here.' : `Everything ${esc(herName())} has shared with you.`}</p></header>`;
   html += `<div class="panel">
-    <textarea class="write" data-draft="thought" aria-label="Write a thought" placeholder="${isHer() ? 'What’s on your mind, love?' : 'Write something for her…'}" maxlength="5000">${esc(S.drafts.thought || '')}</textarea>
+    <textarea class="write" data-draft="thought" aria-label="Write a thought" placeholder="${isHer() ? 'What’s on that beautiful mind?' : 'Write something for her…'}" maxlength="5000">${esc(S.drafts.thought || '')}</textarea>
     <div class="chips" role="group" aria-label="Mood">${MOODS.map(([e, m]) => `<button class="chip ${c.mood === m ? 'on' : ''}" data-act="mood" data-v="${m}">${e} ${m}</button>`).join('')}</div>
     <div class="opts">
       <button class="opt ${!c.want_reply && !c.is_private ? 'on' : ''}" data-act="want" data-v="0">🤍 Just listen</button>
@@ -804,10 +810,16 @@ function render() {
 }
 
 // ---------- actions ----------
+function praiseHer(extra = {}) {
+  if (myRole() !== 'her') return;
+  const c = cycleInfo();
+  setTimeout(() => praisePop(praiseFor({ him: partnerName(), phase: c?.phase, ...extra })), 650);
+}
 async function run(promise, ok) {
   const { error } = await promise;
   if (error) { toast(error.message || 'That didn’t save. Try again.'); return false; }
   if (ok) toast(ok);
+  if (ok && S.lastAct && S.lastAct !== 'setmood') praiseHer({ act: S.lastAct });
   await loadAll(); render();
   return true;
 }
@@ -876,7 +888,8 @@ async function spin() {
 
 const WRITES = new Set(['post', 'delentry', 'quick', 'openreply', 'sendreply', 'sos', 'sendsos', 'sosseen', 'openlog', 'savelog', 'periodtoday', 'delcycle', 'answer', 'addnote', 'delnote', 'sdadd', 'didit', 'undo', 'sddel', 'savesince', 'savebdays', 'saveplen', 'notif', 'signout', 'setmood', 'addlike', 'dellike', 'marklike', 'addletter', 'delletter', 'openletter', 'addreason', 'delreason', 'addcomfort', 'delcomfort', 'openphoto', 'uploadphoto', 'delphoto']);
 async function act(a, v, el) {
-  if (S.preview && WRITES.has(a)) return toast('This is a preview. Exit to make changes.');
+  if (S.preview && WRITES.has(a)) { if (a === 'setmood' || a === 'post') praiseHer({ act: a === 'post' ? 'post' : undefined, mood: a === 'setmood' ? v : undefined }); return toast('This is a preview. Exit to make changes.'); }
+  S.lastAct = a;
   switch (a) {
     case 'preview': S.preview = true; S.tab = 'home'; S.lastTab = null; S.noteIdx = null; render(); return window.scrollTo({ top: 0 });
     case 'exitpreview': S.preview = false; S.tab = 'us'; S.lastTab = null; render(); return window.scrollTo({ top: 0 });
@@ -985,11 +998,13 @@ async function act(a, v, el) {
       await run(sb.from('space_settings').update({ period_len: n, updated_at: new Date().toISOString() }).eq('id', 1), 'Saved 🌸');
       return;
     }
+    case 'morepraise': S.praiseLine = praiseFor({ him: partnerName(), phase: cycleInfo()?.phase }); return render();
     case 'ustab': S.usTab = v; return render();
     case 'goletters': S.tab = 'us'; S.usTab = 'letters'; render(); return window.scrollTo({ top: 0 });
     case 'golikes': S.tab = 'us'; S.usTab = 'likes'; render(); return window.scrollTo({ top: 0 });
     case 'setmood': {
       const ok = await run(sb.from('moods').upsert({ author: S.me.id, day: today(), mood: v }, { onConflict: 'author,day' }), `${flower(v)} planted in your garden`);
+      if (ok) praiseHer({ mood: v });
       return;
     }
     case 'likekind': S.likeKind = v; return render();
