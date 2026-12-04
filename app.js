@@ -277,13 +277,17 @@ function ringSVG(c) {
   const ang = (d) => (d / n) * Math.PI * 2 - Math.PI / 2; // day 0 at the top, clockwise
   const pt = (a, r) => `${(C + r * Math.cos(a)).toFixed(2)} ${(C + r * Math.sin(a)).toFixed(2)}`;
   const arc = (a0, a1, r, rev = false) => `M${pt(rev ? a1 : a0, r)} A${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} ${rev ? 0 : 1} ${pt(rev ? a0 : a1, r)}`;
+  // today's dot sits clearly inside the current phase's arc, never on a boundary
+  const cur = c.ranges.find((r) => r.phase === c.phase) || c.ranges[c.ranges.length - 1];
+  const ca0 = ang(cur.from - 1) + gap / 2, ca1 = ang(cur.to) - gap / 2, pad = Math.min(0.17, (ca1 - ca0) / 2);
+  const tA = Math.min(Math.max(ang(today - 0.5), ca0 + pad), ca1 - pad);
   let base = '', fill = '', labels = '';
   c.ranges.forEach((rg, i) => {
     const col = PHASES[rg.phase].color;
     const a0 = ang(rg.from - 1) + gap / 2, a1 = ang(rg.to) - gap / 2;
     base += `<path d="${arc(a0, a1, R)}" stroke="${col}" stroke-opacity=".32" stroke-width="${W}" stroke-linecap="round" fill="none"/>`;
     if (today >= rg.from) {
-      const e = today >= rg.to ? a1 : ang(today - 0.5);
+      const e = rg === cur ? tA : today >= rg.to ? a1 : ang(today - 0.5);
       if (e > a0) fill += `<path d="${arc(a0, e, R)}" stroke="${col}" stroke-width="${W}" stroke-linecap="round" fill="none"/>`;
     }
     if (a1 - a0 > 0.38) {
@@ -295,9 +299,11 @@ function ringSVG(c) {
   // ovulation day dot, day-1 tick, today marker
   const ovA = ang(c.ov - 0.5);
   const ovDot = c.ov > 0 && c.ov <= n ? `<circle cx="${pt(ovA, R).split(' ')[0]}" cy="${pt(ovA, R).split(' ')[1]}" r="3.2" fill="#fff" opacity=".95"><title>Ovulation day</title></circle>` : '';
-  const tA = ang(today - 0.5), [tx, ty] = pt(tA, R).split(' ');
-  const startTick = `<text x="${C}" y="${C - R + W / 2 + 15}" font-size="10" font-weight="700" fill="#b58ba0" text-anchor="middle">day 1</text>`;
-  const marker = `<circle class="ring-today" cx="${tx}" cy="${ty}" r="12" fill="#fff" stroke="${PHASES[c.phase].color}" stroke-width="4"/><circle cx="${tx}" cy="${ty}" r="3.5" fill="${PHASES[c.phase].color}"/>`;
+  const [tx, ty] = pt(tA, R).split(' '), [lx, ly] = pt(tA, R - W / 2 - 15).split(' ');
+  const nearTop = tA < -Math.PI / 2 + 0.4 || tA > Math.PI * 1.5 - 0.4;
+  const startTick = nearTop ? '' : `<text x="${C}" y="${C - R + W / 2 + 15}" font-size="10" font-weight="700" fill="#b58ba0" text-anchor="middle">day 1</text>`;
+  const marker = `<circle class="ring-today" cx="${tx}" cy="${ty}" r="11" fill="#fff" stroke="${PHASES[c.phase].color}" stroke-width="4"/><circle cx="${tx}" cy="${ty}" r="3.5" fill="${PHASES[c.phase].color}"/>
+    <text x="${lx}" y="${ly}" dy="3.5" font-size="10" font-weight="800" fill="${PHASES[c.phase].color}" text-anchor="middle">today</text>`;
   return `<svg viewBox="0 0 280 280" role="img" aria-label="Cycle ring, day ${c.day} of ${c.len}, ${RING_NAMES[c.phase]} phase">${base}${fill}${labels}${ovDot}${startTick}${marker}</svg>`;
 }
 
